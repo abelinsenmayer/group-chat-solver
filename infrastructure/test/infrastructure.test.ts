@@ -84,33 +84,6 @@ test('creates a CloudFront distribution routing /api/* to the backend and everyt
   });
 });
 
-test('attaches a security response-headers policy to both cache behaviors', () => {
-  const template = synthTemplate();
-
-  template.hasResourceProperties('AWS::CloudFront::ResponseHeadersPolicy', {
-    ResponseHeadersPolicyConfig: Match.objectLike({
-      Name: 'group-chat-solver-security-headers',
-      SecurityHeadersConfig: Match.objectLike({
-        ContentSecurityPolicy: Match.objectLike({
-          Override: true,
-        }),
-        ContentTypeOptions: { Override: true },
-        FrameOptions: { FrameOption: 'DENY', Override: true },
-        StrictTransportSecurity: Match.objectLike({ Override: true }),
-      }),
-    }),
-  });
-
-  const policies = template.findResources('AWS::CloudFront::ResponseHeadersPolicy');
-  expect(Object.keys(policies)).toHaveLength(1);
-  const policyRef = { Ref: Object.keys(policies)[0] };
-
-  const distributions = template.findResources('AWS::CloudFront::Distribution');
-  const distribution = Object.values(distributions)[0];
-  const config = distribution.Properties.DistributionConfig;
-  expect(config.DefaultCacheBehavior.ResponseHeadersPolicyId).toEqual(policyRef);
-  expect(config.CacheBehaviors[0].ResponseHeadersPolicyId).toEqual(policyRef);
-});
 
 test('deploys the built frontend to the site bucket and invalidates CloudFront', () => {
   const template = synthTemplate();

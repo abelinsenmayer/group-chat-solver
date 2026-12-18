@@ -95,35 +95,6 @@ export class InfrastructureStack extends cdk.Stack {
       'arn:aws:acm:us-east-1:611052934789:certificate/5081faf8-ec83-4201-b521-a74fb7cb25c6',
     );
 
-    // Baseline security headers for a public site. The CSP is permissive about
-    // styles because React style attributes and Mapbox GL need 'unsafe-inline';
-    // Mapbox itself needs connect/img access plus blob: workers.
-    const securityHeaders = new cloudfront.ResponseHeadersPolicy(this, 'SecurityHeaders', {
-      responseHeadersPolicyName: 'group-chat-solver-security-headers',
-      securityHeadersBehavior: {
-        contentSecurityPolicy: {
-          contentSecurityPolicy:
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-            "img-src 'self' data: blob: https://*.mapbox.com; " +
-            "connect-src 'self' https://*.mapbox.com; " +
-            "worker-src 'self' blob:; font-src 'self' data:; " +
-            "frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
-          override: true,
-        },
-        contentTypeOptions: { override: true },
-        frameOptions: { frameOption: cloudfront.HeadersFrameOption.DENY, override: true },
-        referrerPolicy: {
-          referrerPolicy: cloudfront.HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN,
-          override: true,
-        },
-        strictTransportSecurity: {
-          accessControlMaxAge: cdk.Duration.days(365),
-          includeSubdomains: true,
-          override: true,
-        },
-      },
-    });
-
     this.distribution = new cloudfront.Distribution(this, 'Distribution', {
       defaultRootObject: 'index.html',
       comment: 'Conversation Solver Distirbution',
@@ -136,7 +107,6 @@ export class InfrastructureStack extends cdk.Stack {
         origin: origins.S3BucketOrigin.withOriginAccessControl(this.siteBucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
-        responseHeadersPolicy: securityHeaders,
       },
       additionalBehaviors: {
         '/api/*': {
@@ -153,7 +123,6 @@ export class InfrastructureStack extends cdk.Stack {
           // never be replayed), so nothing under this path is safe to cache.
           cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
           originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
-          responseHeadersPolicy: securityHeaders,
         },
       },
 
