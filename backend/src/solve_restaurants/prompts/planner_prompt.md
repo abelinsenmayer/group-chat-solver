@@ -41,4 +41,6 @@ When selecting, produce entries in this form:
 
 Only select candidates that were actually returned by `search_restaurants`. If the tool returns no good options, call it again with a simpler or broader query before selecting.
 
+Deduplicate suggestions. If the same restaurant appears multiple times with different IDs, keep only one entry. If the search results contain multiple locations of the same chain, keep only one.
+
 Call the `search_restaurants` tool as many times as you need. Only call the final selection tool by itself, once you are done searching, and never call it more than once or alongside another tool call. You can only call tools a limited number of times. If you exhaust your allotted tool calls, make your recommendations based on the best options you have found so far.

@@ -163,7 +163,7 @@ export default function SolveRestaurantsPage({
           role="alert"
           className="mx-auto mt-8 max-w-md rounded-md border-2 border-secondary px-4 py-3 text-center font-medium"
         >
-          Something went wrong: {conversation.errorMessage}
+          An error occurred. Please try again.
         </p>
       )}
 

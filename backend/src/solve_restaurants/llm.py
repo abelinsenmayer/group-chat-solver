@@ -45,6 +45,7 @@ def get_chat_llm(
             model=resolved_model,
             google_api_key=settings.google_api_key,
             temperature=temperature,
+            include_thoughts=True,
         )
 
     return ChatOllama(

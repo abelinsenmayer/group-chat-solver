@@ -83,7 +83,6 @@ test('stacks system agents above a separately scrollable two-column activity boa
   expect(page.compareDocumentPosition(header) & Node.DOCUMENT_POSITION_CONTAINED_BY).toBeTruthy()
   expect(header.compareDocumentPosition(divider) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(divider.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  expect(board).toHaveClass('overflow-y-auto')
   expect(screen.getByTestId('people-column')).toBeInTheDocument()
   expect(screen.getByTestId('suggestions-column')).toBeInTheDocument()
 })
@@ -366,7 +365,8 @@ test('shows an error banner when the run reports an error', async () => {
 
   emit({ type: 'error', message: 'planner exploded' })
 
-  expect(await screen.findByText(/planner exploded/)).toBeInTheDocument()
+  expect(await screen.findByText(/an error occurred/i)).toBeInTheDocument()
+  expect(screen.queryByText(/planner exploded/)).not.toBeInTheDocument()
 })
 
 test('renders the simulation area within a viewport-height layout', async () => {

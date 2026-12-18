@@ -10,7 +10,7 @@ export function ThoughtBubble({ text, placement = 'above' }: ThoughtBubbleProps)
     <div
       data-placement={placement}
       className={cn(
-        'absolute left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full border border-secondary/30 bg-background px-4 py-1.5 text-sm shadow-md',
+        'absolute left-1/2 z-30 -translate-x-1/2 rounded-xl border border-secondary/30 bg-background px-4 py-1.5 text-sm shadow-md',
         placement === 'above' ? '-top-12' : 'top-[calc(100%+0.75rem)]',
       )}
     >

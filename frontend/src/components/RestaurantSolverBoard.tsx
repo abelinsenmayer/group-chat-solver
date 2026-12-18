@@ -79,7 +79,7 @@ export function RestaurantSolverBoard({
         ref={activityRef}
         role="region"
         aria-label="Restaurant evaluation activity"
-        className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
+        className="relative min-h-0 flex-1 overflow-visible!"
       >
         <div className="relative min-h-full">
           <EvaluationConnections
