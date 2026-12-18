@@ -38,3 +38,14 @@ def test_discard_removes_the_run():
 
     with pytest.raises(KeyError):
         events.subscribe("run-3")
+
+
+def test_subscribe_marks_the_run_and_discard_clears_it():
+    events.create_run("run-sub")
+    assert events.has_subscriber("run-sub") is False
+
+    events.subscribe("run-sub")
+    assert events.has_subscriber("run-sub") is True
+
+    events.discard("run-sub")
+    assert events.has_subscriber("run-sub") is False

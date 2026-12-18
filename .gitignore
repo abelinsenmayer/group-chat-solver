@@ -5,3 +5,10 @@ docs/
 
 # Backend logs
 backend/logs/
+
+.agents/
+
+# Local env files — never commit secrets
+.env
+.env.*
+!**/.env.example

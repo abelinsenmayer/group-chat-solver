@@ -1,9 +1,16 @@
 import asyncio
 from datetime import time
+
+import pytest
 from unittest.mock import AsyncMock, patch
 
 from src.solve_restaurants import events
-from src.solve_restaurants.graph import create_graph, run_solve_restaurants, start_solve_restaurants
+from src.solve_restaurants.graph import (
+    _orphan_watchdog,
+    create_graph,
+    run_solve_restaurants,
+    start_solve_restaurants,
+)
 from src.solve_restaurants.planner import NoRestaurantsFoundError
 from src.solve_restaurants.state import JudgeVerdict, ResearchReport, RestaurantSuggestion, Verdict, person_to_payload
 from src.person import Person
@@ -236,3 +243,73 @@ def test_start_solve_restaurants_uses_the_same_run_id_for_events_and_return_valu
             assert mock_run.call_args.args[2] == run_id
 
     asyncio.run(_start())
+
+
+def test_run_solve_restaurants_emits_generic_error_without_secrets():
+    """A failed run must not leak exception text (which can embed secrets such
+    as tokens in request URLs) into the client-facing error event."""
+    people = [Person("A", (time(17), time(20)), (40.0, -73.0), "vegetarian")]
+    overlap = {
+        "type": "Polygon",
+        "coordinates": [[[-74, 40], [-72, 40], [-72, 41], [-74, 41], [-74, 40]]],
+    }
+    emitted = []
+
+    with patch(
+        "src.solve_restaurants.graph.events.emit",
+        side_effect=lambda run_id, event: emitted.append((run_id, event)),
+    ):
+        with patch("src.solve_restaurants.graph.create_graph") as mock_create:
+            mock_create.return_value.ainvoke = AsyncMock(
+                side_effect=RuntimeError("401 for url: https://api.mapbox.com/x?access_token=pk.secret")
+            )
+            events.create_run("run-error")
+            with pytest.raises(RuntimeError):
+                asyncio.run(run_solve_restaurants(people, overlap, "run-error"))
+            events.discard("run-error")
+
+    error_events = [event for _, event in emitted if event.get("type") == "error"]
+    assert error_events == [{"type": "error", "message": "An internal error occurred."}]
+    assert "pk.secret" not in str(emitted)
+
+
+def test_orphan_watchdog_cancels_and_discards_never_subscribed_run():
+    async def _run():
+        events.create_run("run-orphan")
+        task = asyncio.create_task(asyncio.sleep(600))
+        with patch("src.solve_restaurants.graph._ORPHAN_RUN_TIMEOUT_SECONDS", 0.01):
+            await _orphan_watchdog("run-orphan", task)
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        with pytest.raises(KeyError):
+            events.subscribe("run-orphan")
+        assert not events.has_subscriber("run-orphan")
+
+    asyncio.run(_run())
+
+
+def test_orphan_watchdog_leaves_subscribed_run_alone():
+    async def _run():
+        events.create_run("run-subbed")
+        task = asyncio.create_task(asyncio.sleep(600))
+        events.subscribe("run-subbed")
+        with patch("src.solve_restaurants.graph._ORPHAN_RUN_TIMEOUT_SECONDS", 0.01):
+            await _orphan_watchdog("run-subbed", task)
+        assert not task.cancelled()
+        task.cancel()
+        events.discard("run-subbed")
+
+    asyncio.run(_run())
+
+
+def test_orphan_watchdog_discards_finished_run_without_subscriber():
+    async def _run():
+        events.create_run("run-done")
+        task = asyncio.create_task(asyncio.sleep(0))
+        await asyncio.sleep(0)  # let the task complete
+        with patch("src.solve_restaurants.graph._ORPHAN_RUN_TIMEOUT_SECONDS", 60):
+            await _orphan_watchdog("run-done", task)
+        with pytest.raises(KeyError):
+            events.subscribe("run-done")
+
+    asyncio.run(_run())

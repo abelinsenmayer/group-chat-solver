@@ -7,6 +7,7 @@ SENTINEL = object()
 _lock = threading.Lock()
 _queues: dict[str, "asyncio.Queue[Any]"] = {}
 _loops: dict[str, asyncio.AbstractEventLoop | None] = {}
+_subscribed: set[str] = set()
 
 
 def _put_nowait(run_id: str, item: Any) -> None:
@@ -57,9 +58,16 @@ def subscribe(run_id: str) -> "asyncio.Queue[Any]":
     """Return the queue for a run. Raises KeyError if the run is unknown."""
     with _lock:
         run_queue = _queues.get(run_id)
-    if run_queue is None:
-        raise KeyError(run_id)
+        if run_queue is None:
+            raise KeyError(run_id)
+        _subscribed.add(run_id)
     return run_queue
+
+
+def has_subscriber(run_id: str) -> bool:
+    """Whether a client has ever subscribed to the run's event stream."""
+    with _lock:
+        return run_id in _subscribed
 
 
 def discard(run_id: str) -> None:
@@ -67,3 +75,4 @@ def discard(run_id: str) -> None:
     with _lock:
         _queues.pop(run_id, None)
         _loops.pop(run_id, None)
+        _subscribed.discard(run_id)

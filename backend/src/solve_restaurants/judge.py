@@ -51,12 +51,18 @@ async def judge(payload: dict) -> dict:
             if verdict is None:
                 raise ValueError("Judge LLM did not return a usable structured response")
         except Exception as error:
+            # feedback is emitted to clients in judge_verdict events, so it must
+            # stay generic: exception text can contain secrets (e.g. tokens in
+            # request URLs). Details go to the server logs instead.
+            logger.exception("Judge failed for %s on %s", person.name, suggestion.id)
             verdict = JudgeVerdict(
                 verdict=Verdict.REJECTED,
                 short_reason="Unable to verify",
-                feedback=f"unable to verify: {error}",
+                feedback="unable to verify",
             )
-            errors.append(f"Judge for {person.name} failed on {suggestion.id}: {error}")
+            errors.append(
+                f"Judge for {person.name} failed on {suggestion.id}: {type(error).__name__}"
+            )
         verdicts[suggestion.id] = verdict
         notes.append(f"{person.name} -> {suggestion.name}: {verdict.verdict.value}")
         events.emit(

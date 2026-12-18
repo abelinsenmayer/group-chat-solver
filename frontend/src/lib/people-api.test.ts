@@ -107,6 +107,7 @@ test('falls back to a generic message when the solve-restaurants endpoint fails 
 class FakeEventSource {
   static instances: FakeEventSource[] = []
   onmessage: ((event: { data: string }) => void) | null = null
+  onerror: (() => void) | null = null
   closed = false
   constructor(public url: string) {
     FakeEventSource.instances.push(this)
@@ -116,6 +117,9 @@ class FakeEventSource {
   }
   emit(event: SolveRestaurantsEvent) {
     this.onmessage?.({ data: JSON.stringify(event) })
+  }
+  fail() {
+    this.onerror?.()
   }
 }
 
@@ -148,4 +152,50 @@ test('closes the EventSource when the returned unsubscribe function is called', 
   unsubscribe()
 
   expect(FakeEventSource.instances[0].closed).toBe(true)
+})
+
+test.each([
+  { type: 'final_result', status: 'consensus', suggestions: [] },
+  { type: 'error', message: 'boom' },
+] satisfies SolveRestaurantsEvent[])('closes the EventSource on terminal event %s', (event) => {
+  FakeEventSource.instances = []
+  vi.stubGlobal('EventSource', FakeEventSource)
+
+  subscribeSolveRestaurantsEvents('run-1', vi.fn())
+  FakeEventSource.instances[0].emit(event)
+
+  expect(FakeEventSource.instances[0].closed).toBe(true)
+})
+
+test('stays open through a few errors, then closes after repeated failures', () => {
+  FakeEventSource.instances = []
+  vi.stubGlobal('EventSource', FakeEventSource)
+
+  subscribeSolveRestaurantsEvents('run-1', vi.fn())
+  const source = FakeEventSource.instances[0]
+
+  source.fail()
+  source.fail()
+  expect(source.closed).toBe(false)
+
+  source.fail()
+  expect(source.closed).toBe(true)
+})
+
+test('a successful message resets the reconnect failure count', () => {
+  FakeEventSource.instances = []
+  vi.stubGlobal('EventSource', FakeEventSource)
+
+  subscribeSolveRestaurantsEvents('run-1', vi.fn())
+  const source = FakeEventSource.instances[0]
+
+  source.fail()
+  source.fail()
+  source.emit({ type: 'planner_started', round: 1 })
+  source.fail()
+  source.fail()
+  expect(source.closed).toBe(false)
+
+  source.fail()
+  expect(source.closed).toBe(true)
 })

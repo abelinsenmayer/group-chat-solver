@@ -65,8 +65,12 @@ def _create_search_tool(
                 limit=10,
                 category=category,
             )
-        except Exception as error:
-            return f"Error searching for restaurants: {error}"
+        except Exception:
+            # Exception text can embed secrets (e.g. tokens in request URLs);
+            # it must not reach the LLM's context, where it could be echoed
+            # back into events or reports visible to the client.
+            logger.exception("Restaurant search failed for query=%r, category=%r", query, category)
+            return "Error searching for restaurants. Try a different query or category."
 
         filtered_features = [
             feature

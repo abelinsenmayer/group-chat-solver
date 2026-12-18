@@ -52,7 +52,7 @@ def test_judge_approves_suggestion_when_agent_returns_approved():
     _, kwargs = mock_create_agent.call_args
     assert kwargs["response_format"] is JudgeVerdict
     assert kwargs["tools"] == []
-    assert "No research report" in kwargs["system_prompt"]
+    assert "Research report for Veggie Spot:\n\nNone" in kwargs["system_prompt"]
     assert result["verdicts"]["A"]["r1"].verdict == Verdict.APPROVED
     assert len(result["logs"]) == 1
     assert result["errors"] == []
@@ -103,9 +103,13 @@ def test_judge_rejects_and_logs_error_on_agent_exception():
 
     verdict = result["verdicts"]["A"]["r1"]
     assert verdict.verdict == Verdict.REJECTED
-    assert "agent exploded" in verdict.feedback
+    # feedback reaches clients via judge_verdict events, so it must stay
+    # generic: exception text can embed secrets (e.g. tokens in request URLs).
+    assert verdict.feedback == "unable to verify"
+    assert "agent exploded" not in verdict.feedback
     assert len(result["errors"]) == 1
     assert "r1" in result["errors"][0]
+    assert "agent exploded" not in result["errors"][0]
 
 
 def test_judge_emits_evaluating_and_verdict_events():

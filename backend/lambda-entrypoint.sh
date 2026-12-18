@@ -7,6 +7,7 @@ export GOOGLE_API_KEY=$(aws ssm get-parameter --name "/group-chat-solver/prod/go
 export LANGSMITH_API_KEY=$(aws ssm get-parameter --name "/group-chat-solver/prod/langsmith-api-key" --with-decryption --query "Parameter.Value" --output text)
 export LANGSMITH_TRACING=true
 export DEV_MODE=false
+export LOG_LEVEL=INFO
 export LOG_DIR=/tmp/logs/runs
 
 exec "$@"

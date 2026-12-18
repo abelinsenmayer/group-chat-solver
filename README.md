@@ -2,7 +2,14 @@
 
 Your group chat can't decide on anything. Everyone has different constraints, preferences, and schedules. How can you coordinate a meetup that works for everyone?
 
-By operationalizing everyone's needs and representing their preferences through AI agents, this project plans the ultimate hangout experience. The first version is a web application that plans a meal for a group of people: given each person's availability, departing location, and preferences, it finds a meeting time, a reachable area everyone can get to, and a restaurant recommendation.
+This is a web application that plans a meal for a group of people: given each person's availability, departing location, and preferences, it finds a meeting time, a reachable area everyone can get to, and a restaurant recommendation.
+
+## What makes this project cool?
+
+- Visualizes the AI agents' conversation so you can see how the decision-making process unfolds
+- Leverage Mapbox to find and visualize the reachable area for each person
+- Agents research restaurants using Tavily's search API
+- Fully-serverless architecture -- costs drop to zero when not in use
 
 ## Project layout
 

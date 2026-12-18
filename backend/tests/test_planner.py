@@ -18,8 +18,8 @@ from src.solve_restaurants.state import SolveRestaurantsState, person_to_payload
 from src.person import Person
 
 
-def _run__run_planner(state):
-    return asyncio.run(_run_planner(state))
+def _run_planner(state):
+    return asyncio.run(planner(state))
 
 
 def test_suggestion_selection_uses_gemini_compatible_coordinate_schema():
@@ -73,8 +73,10 @@ def test_search_restaurants_tool_returns_error_string_on_exception():
         search_tool = _create_search_tool(polygon_coords, accumulated_features)
         result = search_tool.invoke({"query": "vegetarian"})
 
+    # Exception text may embed secrets (e.g. tokens in request URLs), so the
+    # tool returns a generic message and never echoes the exception.
     assert "Error searching for restaurants" in result
-    assert "boom" in result
+    assert "boom" not in result
     assert accumulated_features == []
 
 
@@ -427,7 +429,7 @@ def test_planner_system_prompt_lists_excluded_ids():
     prompt = _planner_system_prompt(people, "", excluded_ids={"old-id"})
     assert "Previously suggested restaurants" in prompt
     assert "old-id" in prompt
-    assert "do NOT select these again" in prompt
+    assert 'Do NOT select restaurants that are in the "Previously Suggested Restaurants" section' in prompt
 
 
 def test_planner_system_prompt_coaches_empty_selection_when_no_restaurants():
@@ -440,4 +442,5 @@ def test_planner_system_prompt_coaches_empty_selection_when_no_restaurants():
 def test_planner_system_prompt_omits_excluded_section_when_empty():
     people = [person_to_payload(Person("A", (time(17), time(20)), (40.0, -73.0), "vegetarian"))]
     prompt = _planner_system_prompt(people, "")
-    assert "Previously suggested restaurants" not in prompt
+    excluded_section = prompt.split("Previously suggested restaurants:")[1].lstrip()
+    assert excluded_section.startswith("None")

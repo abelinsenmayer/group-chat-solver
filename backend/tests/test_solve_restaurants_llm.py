@@ -7,6 +7,7 @@ from src.solve_restaurants.llm import get_chat_llm
 def test_get_chat_llm_returns_ollama_client_by_default(monkeypatch):
     monkeypatch.setenv("MAPBOX_ACCESS_TOKEN", "mapbox-token")
     monkeypatch.setenv("TAVILY_API_KEY", "tavily-key")
+    monkeypatch.setenv("AI_PROVIDER", "ollama")
     get_settings.cache_clear()
 
     mock_llm = MagicMock()
@@ -39,6 +40,7 @@ def test_get_chat_llm_returns_gemini_client_when_configured(monkeypatch):
         model="gemini-3.5-flash",
         google_api_key="google-key",
         temperature=0.5,
+        include_thoughts=True,
     )
     assert llm is mock_llm
 
@@ -61,6 +63,7 @@ def test_get_chat_llm_raises_without_google_api_key_for_gemini(monkeypatch):
 def test_get_chat_llm_uses_overrides_for_ollama(monkeypatch):
     monkeypatch.setenv("MAPBOX_ACCESS_TOKEN", "mapbox-token")
     monkeypatch.setenv("TAVILY_API_KEY", "tavily-key")
+    monkeypatch.setenv("AI_PROVIDER", "ollama")
     get_settings.cache_clear()
 
     with patch("src.solve_restaurants.llm.ChatOllama") as mock_chat_ollama:
@@ -87,6 +90,7 @@ def test_get_chat_llm_uses_model_override_for_gemini(monkeypatch):
         model="gemini-2.5-flash",
         google_api_key="google-key",
         temperature=0.2,
+        include_thoughts=True,
     )
 
 
@@ -105,6 +109,7 @@ def test_get_chat_llm_uses_stage_specific_model_for_gemini(monkeypatch):
         model="gemini-2.5-pro",
         google_api_key="google-key",
         temperature=0.2,
+        include_thoughts=True,
     )
 
 
@@ -124,6 +129,7 @@ def test_get_chat_llm_stage_falls_back_to_global_gemini_model(monkeypatch):
         model="gemini-3.5-flash",
         google_api_key="google-key",
         temperature=0.2,
+        include_thoughts=True,
     )
 
 
@@ -142,12 +148,14 @@ def test_get_chat_llm_explicit_model_overrides_stage(monkeypatch):
         model="gemini-custom",
         google_api_key="google-key",
         temperature=0.2,
+        include_thoughts=True,
     )
 
 
 def test_get_chat_llm_stage_ignored_for_ollama(monkeypatch):
     monkeypatch.setenv("MAPBOX_ACCESS_TOKEN", "mapbox-token")
     monkeypatch.setenv("TAVILY_API_KEY", "tavily-key")
+    monkeypatch.setenv("AI_PROVIDER", "ollama")
     get_settings.cache_clear()
 
     with patch("src.solve_restaurants.llm.ChatOllama") as mock_chat_ollama:

@@ -15,7 +15,6 @@ from src.solve_restaurants.config import configure_langsmith_tracing
 from src.solve_restaurants.graph import cancel_solve_restaurants, start_solve_restaurants
 from src.solver import solve_event_timeline, solve_reachable_areas
 from fastapi.middleware.cors import CORSMiddleware
-from src.solve_restaurants.prompt_utils import check_people_for_input_risks
 
 configure_logging()
 configure_langsmith_tracing()
@@ -32,22 +31,22 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
     allow_credentials=False,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["content-type", "x-amz-content-sha256"],
 )
 
 
 class EventTimelineRequest(BaseModel):
-    people: list[dict[str, object]] = Field(min_length=1)
+    people: list[dict[str, object]] = Field(min_length=1, max_length=8)
 
 
 class ReachableAreasRequest(BaseModel):
-    people: list[dict[str, object]] = Field(min_length=1)
+    people: list[dict[str, object]] = Field(min_length=1, max_length=8)
     event_start_time: str | None = None
 
 
 class SolveRestaurantsRequest(BaseModel):
-    people: list[dict[str, object]] = Field(min_length=1)
+    people: list[dict[str, object]] = Field(min_length=1, max_length=8)
     overlap: dict[str, object]
 
 
@@ -83,17 +82,13 @@ def get_reachable_areas(request: ReachableAreasRequest) -> dict[str, object]:
 @app.post("/api/solve-restaurants")
 async def solve_restaurants(request: SolveRestaurantsRequest) -> dict[str, object]:
     people = people_from_request(request.people)
-
-    if len(people) > 8:
-        raise HTTPException(status_code=422, detail="Too many people (max 8)")
-    
-    # try:
-    #     check_people_for_input_risks(people)
-    # except ValueError as error:
-    #     raise HTTPException(status_code=422, detail=str(error)) from error
-
     run_id, _ = start_solve_restaurants(people, request.overlap)
     return {"run_id": run_id, "status": "started"}
+
+
+@app.delete("/api/solve-restaurants/{run_id}")
+def cancel_solve_restaurants_run(run_id: str) -> dict[str, object]:
+    return {"run_id": run_id, "cancelled": cancel_solve_restaurants(run_id)}
 
 
 @app.get("/api/solve-restaurants/{run_id}/events")

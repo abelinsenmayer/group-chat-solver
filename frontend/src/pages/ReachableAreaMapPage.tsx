@@ -63,12 +63,20 @@ function createPersonMarkerElement(name: string, color: string): HTMLElement {
   wrapper.setAttribute('aria-label', `${name} location`)
 
   const personSvg = renderToString(<CircleUserRound className="bg-background rounded-full" color={color} size={28} strokeWidth={2} />)
-  wrapper.innerHTML = `
-    <div style="filter: drop-shadow(0 1px 2px rgba(0,0,0,0.25)); line-height: 0;">
-      ${personSvg}
-    </div>
-    <span style="color:${color}; font-size:12px; font-weight:700; text-shadow: -1px 0 0 #fff, 1px 0 0 #fff, 0 -1px 0 #fff, 0 1px 0 #fff; white-space: nowrap; margin-top: -2px;">${name}</span>
-  `
+  const icon = document.createElement('div')
+  icon.style.filter = 'drop-shadow(0 1px 2px rgba(0,0,0,0.25))'
+  icon.style.lineHeight = '0'
+  icon.innerHTML = personSvg
+  const label = document.createElement('span')
+  label.style.color = color
+  label.style.fontSize = '12px'
+  label.style.fontWeight = '700'
+  label.style.textShadow = '-1px 0 0 #fff, 1px 0 0 #fff, 0 -1px 0 #fff, 0 1px 0 #fff'
+  label.style.whiteSpace = 'nowrap'
+  label.style.marginTop = '-2px'
+  // Person names are user-provided; textContent keeps markup out of the DOM.
+  label.textContent = name
+  wrapper.append(icon, label)
   return wrapper
 }
 

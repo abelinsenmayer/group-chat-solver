@@ -37,8 +37,12 @@ def _create_web_search_tool(client: TavilyClient):
                 if content:
                     lines.append(f"{content} (source: {url})")
             return "\n".join(lines) or "No results found for this query."
-        except Exception as error:
-            return f"Error researching restaurant: {error}"
+        except Exception:
+            # Exception text can embed secrets (e.g. API keys in request URLs);
+            # it must not reach the LLM's context, where it could be echoed
+            # back into reports or events visible to the client.
+            logger.exception("web_search failed for query=%r", query)
+            return "Error researching this restaurant."
 
     return web_search
 

@@ -135,6 +135,31 @@ def test_reachable_areas_endpoint_rejects_empty_people():
     assert response.status_code == 422
 
 
+def _person_payload(name: str) -> dict:
+    return {
+        "name": name,
+        "availability": {"start": "17:30", "end": "20:00"},
+        "location": {"latitude": 40.7589, "longitude": -73.9851},
+        "preferences": "",
+    }
+
+
+def test_event_timeline_rejects_too_many_people():
+    response = TestClient(app).post(
+        "/api/event-timeline", json={"people": [_person_payload(f"P{i}") for i in range(9)]}
+    )
+
+    assert response.status_code == 422
+
+
+def test_reachable_areas_rejects_too_many_people():
+    response = TestClient(app).post(
+        "/api/reachable-areas", json={"people": [_person_payload(f"P{i}") for i in range(9)]}
+    )
+
+    assert response.status_code == 422
+
+
 def test_event_timeline_preflight_allows_frontend_headers():
     response = TestClient(app).options(
         "/api/event-timeline",

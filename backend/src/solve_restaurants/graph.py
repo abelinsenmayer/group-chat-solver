@@ -133,9 +133,11 @@ async def run_solve_restaurants(people: list[Person], overlap: dict, run_id: str
             run_id,
             {"type": "final_result", "status": "no_restaurants_found", "suggestions": []},
         )
-    except Exception as error:
+    except Exception:
         logger.exception("solve-restaurants run %s failed", run_id)
-        events.emit(run_id, {"type": "error", "message": str(error)})
+        # Exception text can contain secrets (e.g. tokens embedded in request
+        # URLs); clients only need to know the run failed.
+        events.emit(run_id, {"type": "error", "message": "An internal error occurred."})
         raise
     finally:
         _tasks.pop(run_id, None)
@@ -147,12 +149,43 @@ async def run_solve_restaurants(people: list[Person], overlap: dict, run_id: str
     return final_state
 
 
+# How long a run may sit before its client subscribes to the event stream.
+# Clients that never connect (page closed mid-request, bots that only POST)
+# would otherwise let the run execute to completion — burning LLM/API calls —
+# and leave its events bookkeeping leaked forever.
+_ORPHAN_RUN_TIMEOUT_SECONDS = 60.0
+
+
+async def _orphan_watchdog(run_id: str, task: asyncio.Task) -> None:
+    """Clean up a run whose client never connects to the event stream.
+
+    If the task finishes before the timeout we discard its leftover queue right
+    away; if it's still running at the timeout we cancel it first.
+    """
+    done, _ = await asyncio.wait({task}, timeout=_ORPHAN_RUN_TIMEOUT_SECONDS)
+    if events.has_subscriber(run_id):
+        return
+    if not done:
+        task.cancel()
+    events.close_run(run_id)
+    events.discard(run_id)
+
+
+def _log_watchdog_failure(task: asyncio.Task) -> None:
+    if task.cancelled():
+        return
+    if (exc := task.exception()) is not None:
+        logger.exception("orphan-run watchdog failed", exc_info=exc)
+
+
 def start_solve_restaurants(people: list[Person], overlap: dict) -> tuple[str, asyncio.Task]:
     run_id = f"{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:8]}"
     events.create_run(run_id)
     task = asyncio.create_task(run_solve_restaurants(people, overlap, run_id))
     _tasks[run_id] = task
     task.add_done_callback(lambda t, rid=run_id: _remove_task(rid, t))
+    watchdog = asyncio.create_task(_orphan_watchdog(run_id, task))
+    watchdog.add_done_callback(_log_watchdog_failure)
     return run_id, task
 
 

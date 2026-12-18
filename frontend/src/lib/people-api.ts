@@ -162,13 +162,32 @@ export async function fetchSolveRestaurants(
   return response.json() as Promise<SolveRestaurantsResponse>
 }
 
+// EventSource auto-reconnects whenever the connection drops — including after the
+// server ends the stream normally. Left alone, a finished run's page would retry a
+// dead endpoint forever (one Lambda invoke every ~3s per idle tab). We therefore
+// close the source ourselves on terminal events and after a few failed reconnects.
+const MAX_SSE_RECONNECT_ATTEMPTS = 3
+
 export function subscribeSolveRestaurantsEvents(
   runId: string,
   onEvent: (event: SolveRestaurantsEvent) => void,
 ): () => void {
   const source = new EventSource(`${apiBaseUrl}/api/solve-restaurants/${runId}/events`)
+  let failedReconnects = 0
+
   source.onmessage = (message) => {
-    onEvent(JSON.parse(message.data) as SolveRestaurantsEvent)
+    failedReconnects = 0
+    const event = JSON.parse(message.data) as SolveRestaurantsEvent
+    onEvent(event)
+    if (event.type === 'final_result' || event.type === 'error') {
+      source.close()
+    }
+  }
+  source.onerror = () => {
+    failedReconnects += 1
+    if (failedReconnects >= MAX_SSE_RECONNECT_ATTEMPTS) {
+      source.close()
+    }
   }
   return () => source.close()
 }

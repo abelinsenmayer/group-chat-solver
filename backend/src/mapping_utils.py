@@ -15,6 +15,23 @@ from src.time_util import add_hours_to_time, hours_between
 logger = logging.getLogger(__name__)
 
 
+def _raise_for_status_sanitized(response: requests.Response) -> None:
+    """Like ``response.raise_for_status()`` but without the request URL.
+
+    requests' HTTPError text embeds the full request URL, and every Mapbox URL
+    we build carries ``access_token`` as a query param. Exception text reaches
+    LLM tool output and client-facing error events, so it must not contain the
+    token. Re-raising with ``from None`` also drops the original (leaky)
+    exception from ``__context__`` chaining.
+    """
+    try:
+        response.raise_for_status()
+    except requests.HTTPError:
+        raise requests.HTTPError(
+            f"Mapbox request failed with status {response.status_code}"
+        ) from None
+
+
 def compute_bounding_box(
     polygon_coords: list[tuple[float, float]],
 ) -> tuple[float, float, float, float]:
@@ -162,7 +179,7 @@ def find_pois_in_polygon(
         params["poi_category"] = category
 
     response = requests.get(url, params=params, timeout=30)
-    response.raise_for_status()
+    _raise_for_status_sanitized(response)
 
     data = response.json()
     features = data.get("features", [])
@@ -223,7 +240,7 @@ def find_reachable_area(
     }
 
     response = requests.get(url, params=params, timeout=30)
-    response.raise_for_status()
+    _raise_for_status_sanitized(response)
 
     data = response.json()
     features = data.get("features", [])
